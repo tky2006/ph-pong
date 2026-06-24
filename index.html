@@ -1038,11 +1038,56 @@ let state = {
 
 // Round config
 function getRoundConfig(r) {
-  if (r <= 2) return { phChange: 0.5, tolerance: 0.5, speed: 70, holdTime: 2, spawnInterval: 2.0, multiTarget: false, hasDecoy: false };
-  if (r <= 4) return { phChange: 0.4, tolerance: 0.4, speed: 100, holdTime: 2, spawnInterval: 1.7, multiTarget: false, hasDecoy: false };
-  if (r <= 6) return { phChange: 0.3, tolerance: 0.3, speed: 130, holdTime: 2, spawnInterval: 1.4, multiTarget: false, hasDecoy: false };
-  if (r <= 8) return { phChange: 0.2, tolerance: 0.1, speed: 160, holdTime: 3, spawnInterval: 1.2, multiTarget: false, hasDecoy: false };
-  return { phChange: 0.15, tolerance: 0.05, speed: 200, holdTime: 3, spawnInterval: 0.9, multiTarget: true, hasDecoy: true };
+  if (r <= 2) return { 
+    phChange: 0.5, 
+    tolerance: 0.5, 
+    speed: 70, 
+    holdTime: 2, 
+    spawnInterval: 2.0, 
+    multiTarget: false, 
+    hasDecoy: false,
+    needsAcid: true  // Add this - determines what type of droplet is needed
+  };
+  if (r <= 4) return { 
+    phChange: 0.4, 
+    tolerance: 0.4, 
+    speed: 100, 
+    holdTime: 2, 
+    spawnInterval: 1.7, 
+    multiTarget: false, 
+    hasDecoy: false,
+    needsAcid: true
+  };
+  if (r <= 6) return { 
+    phChange: 0.3, 
+    tolerance: 0.3, 
+    speed: 130, 
+    holdTime: 2, 
+    spawnInterval: 1.4, 
+    multiTarget: false, 
+    hasDecoy: false,
+    needsAcid: false  // Maybe alternate between acid and base
+  };
+  if (r <= 8) return { 
+    phChange: 0.2, 
+    tolerance: 0.1, 
+    speed: 160, 
+    holdTime: 3, 
+    spawnInterval: 1.2, 
+    multiTarget: false, 
+    hasDecoy: false,
+    needsAcid: false
+  };
+  return { 
+    phChange: 0.15, 
+    tolerance: 0.05, 
+    speed: 200, 
+    holdTime: 3, 
+    spawnInterval: 0.9, 
+    multiTarget: true, 
+    hasDecoy: true,
+    needsAcid: true
+  };
 }
 
 function getTargetPH(r) {
@@ -1127,12 +1172,26 @@ function triggerDroplet(d) {
   d.splashAlpha = 1;
   d.splashR = d.r;
   ensureAudio();
+  
   if (d.isDecoy) {
     sfxWrong();
     return;
   }
+  
   const cfg = getRoundConfig(state.round);
-  if (d.isAcid) {
+  
+  // DEBUG: Log what's happening
+  console.log('cfg.needsAcid:', cfg.needsAcid);
+  console.log('d.isAcid:', d.isAcid);
+  
+  const isAcidDroplet = d.isAcid;
+  const isCorrectType = (isAcidDroplet && cfg.needsAcid) || (!isAcidDroplet && !cfg.needsAcid);
+  
+  // DEBUG: Log if correct
+  console.log('isCorrectType:', isCorrectType);
+  
+  // Apply pH change
+  if (isAcidDroplet) {
     state.currentPH = Math.max(0, state.currentPH - d.phChange);
     sfxAcid();
   } else {
@@ -1141,35 +1200,17 @@ function triggerDroplet(d) {
   }
   state.currentPH = Math.round(state.currentPH * 100) / 100;
 
-  // Check overshoot
-  const diff = Math.abs(state.currentPH - state.targetPH);
-  if (diff > 2.5) {
-    loseLife('Overshot!');
+  // ONLY check overshoot if WRONG type was tapped
+  if (!isCorrectType) {
+    console.log('WRONG type tapped - checking overshoot');
+    const diff = Math.abs(state.currentPH - state.targetPH);
+    if (diff > 2.5) {
+      loseLife('Overshot!');
+    }
+  } else {
+    console.log('CORRECT type tapped - NO overshoot check');
   }
-  updatePHDisplay();
-}
-
-function keyTapAcid() {
-  const cfg = getRoundConfig(state.round);
-  const target = state.droplets.find(d => !d.tapped && d.isAcid);
-  if (target) { triggerDroplet(target); return; }
-  state.currentPH = Math.max(0, state.currentPH - cfg.phChange);
-  state.currentPH = Math.round(state.currentPH * 100) / 100;
-  ensureAudio(); sfxAcid();
-  const diff = Math.abs(state.currentPH - state.targetPH);
-  if (diff > 2.5) loseLife('Overshot!');
-  updatePHDisplay();
-}
-
-function keyTapBase() {
-  const cfg = getRoundConfig(state.round);
-  const target = state.droplets.find(d => !d.tapped && !d.isAcid && !d.isDecoy);
-  if (target) { triggerDroplet(target); return; }
-  state.currentPH = Math.min(14, state.currentPH + cfg.phChange);
-  state.currentPH = Math.round(state.currentPH * 100) / 100;
-  ensureAudio(); sfxBase();
-  const diff = Math.abs(state.currentPH - state.targetPH);
-  if (diff > 2.5) loseLife('Overshot!');
+  
   updatePHDisplay();
 }
 
