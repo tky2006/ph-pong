@@ -1,0 +1,1593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>pH Pong – Chemistry Lab Game</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #1f2937;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-dim: #8b949e;
+    --acid: #ff4444;
+    --acid-glow: rgba(255,68,68,0.4);
+    --base: #4488ff;
+    --base-glow: rgba(68,136,255,0.4);
+    --neutral: #22c55e;
+    --gold: #f0b429;
+    --radius: 12px;
+    --font-mono: 'Courier New', monospace;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    overflow: hidden;
+    height: 100dvh;
+    width: 100vw;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+  }
+
+  /* ===== SCREENS ===== */
+  .screen { display:none; width:100%; height:100dvh; position:absolute; top:0; left:0; }
+  .screen.active { display:flex; flex-direction:column; align-items:center; justify-content:center; }
+
+  /* ===== START SCREEN ===== */
+  #start-screen {
+    background: radial-gradient(ellipse at 50% 30%, #1a2540 0%, #0d1117 70%);
+    gap: 0;
+  }
+  .lab-header {
+    text-align: center;
+    padding: 0 20px;
+    animation: fadeInDown 0.8s ease;
+  }
+  .lab-tag {
+    font-size: clamp(10px, 2vw, 13px);
+    letter-spacing: 4px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .game-title {
+    font-size: clamp(52px, 12vw, 96px);
+    font-weight: 900;
+    line-height: 0.9;
+    letter-spacing: -4px;
+    background: linear-gradient(135deg, var(--acid) 0%, #ff8800 30%, var(--neutral) 50%, var(--base) 70%, #aa44ff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 4px;
+  }
+  .game-subtitle {
+    font-size: clamp(12px, 2.5vw, 16px);
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    margin-bottom: 32px;
+  }
+  .ph-strip {
+    display: flex;
+    width: clamp(240px, 70vw, 480px);
+    height: 10px;
+    border-radius: 5px;
+    overflow: hidden;
+    margin: 0 auto 32px;
+    background: linear-gradient(to right, #cc0000, #ff4400, #ff8800, #ffcc00, #88cc00, #22c55e, #00aacc, #0066ff, #4400cc, #8800aa, #6600aa);
+    box-shadow: 0 0 20px rgba(100,150,255,0.3);
+  }
+  .start-btns { display:flex; flex-direction:column; gap:12px; align-items:center; }
+  .btn-play {
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    color: #fff;
+    border: none;
+    border-radius: 50px;
+    padding: clamp(12px,3vw,16px) clamp(40px,8vw,64px);
+    font-size: clamp(16px,3.5vw,20px);
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 1px;
+    box-shadow: 0 0 30px rgba(34,197,94,0.4);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .btn-play:hover { transform: scale(1.05); box-shadow: 0 0 40px rgba(34,197,94,0.6); }
+  .btn-play:active { transform: scale(0.97); }
+  .btn-how {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    border-radius: 50px;
+    padding: clamp(8px,2vw,12px) clamp(28px,6vw,48px);
+    font-size: clamp(13px,2.5vw,15px);
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .btn-how:hover { color: var(--text); border-color: #555; }
+  .floating-molecules {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none; overflow: hidden;
+  }
+  .molecule {
+    position: absolute;
+    width: clamp(30px,6vw,50px);
+    height: clamp(30px,6vw,50px);
+    border-radius: 50%;
+    opacity: 0.12;
+    animation: floatMol linear infinite;
+  }
+
+  /* ===== HOW TO PLAY SCREEN ===== */
+  #how-screen {
+    background: var(--bg);
+    overflow-y: auto;
+    justify-content: flex-start;
+    padding: 20px 16px;
+    gap: 0;
+  }
+  .how-inner {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding-bottom: 24px;
+  }
+  .how-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    position: sticky;
+    top: -20px;
+    background: var(--bg);
+    z-index: 10;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+  .how-title { font-size: clamp(18px,4vw,26px); font-weight: 800; }
+  .btn-back {
+    background: var(--surface);
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: color 0.2s;
+  }
+  .btn-back:hover { color: var(--text); }
+  .how-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .how-card h3 {
+    font-size: clamp(13px,2.5vw,15px);
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--neutral);
+    margin-bottom: 12px;
+  }
+  .steps { display:flex; flex-direction:column; gap:10px; }
+  .step {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .step-num {
+    min-width: 28px;
+    height: 28px;
+    background: var(--neutral);
+    color: #000;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+  .step p { font-size: clamp(12px,2.2vw,14px); color: var(--text-dim); line-height: 1.5; }
+  .step p strong { color: var(--text); }
+
+  /* pH Scale Visual */
+  .ph-scale-visual { display:flex; flex-direction:column; gap:8px; }
+  .ph-bar-wrap {
+    position: relative;
+    height: 32px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: linear-gradient(to right, #cc0000, #ff4400, #ff8800, #ffcc00, #88cc00, #22c55e, #00aacc, #0066ff, #4400cc, #8800aa, #6600aa);
+  }
+  .ph-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--text-dim);
+    padding: 2px 0;
+  }
+  .ph-examples { display:flex; flex-direction:column; gap:4px; margin-top:4px; }
+  .ph-ex {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: clamp(11px,2vw,13px);
+  }
+  .ph-ex-dot {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .ph-zone-labels {
+    display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;
+  }
+  .ph-zone {
+    padding: 3px 8px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  /* Keyboard layout */
+  .key-grid { display:flex; flex-direction:column; gap:8px; }
+  .key-row { display:flex; gap:8px; flex-wrap:wrap; }
+  .key-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 8px 12px;
+    flex: 1;
+    min-width: 160px;
+  }
+  .key-badge {
+    background: var(--bg);
+    border: 2px solid var(--border);
+    border-bottom: 4px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-family: var(--font-mono);
+    font-weight: 900;
+    font-size: 15px;
+    min-width: 36px;
+    text-align: center;
+  }
+  .key-desc { font-size: clamp(11px,2vw,13px); color: var(--text-dim); }
+
+  /* Touch controls */
+  .touch-controls { display:flex; gap:12px; flex-wrap:wrap; }
+  .touch-item {
+    flex: 1;
+    min-width: 120px;
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+  }
+  .touch-drop {
+    width: 44px; height: 44px;
+    border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 900;
+    color: white;
+  }
+  .touch-item p { font-size: 12px; color: var(--text-dim); }
+  .touch-item strong { font-size: 13px; }
+
+  /* Screenshot placeholder */
+  .screenshot-placeholder {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    min-height: 160px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--text-dim);
+    font-size: 13px;
+    text-align: center;
+    padding: 20px;
+  }
+  .screenshot-placeholder .cam-icon { font-size: 36px; opacity: 0.4; }
+  .screenshot-placeholder .ph-label {
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    opacity: 0.6;
+  }
+
+  /* Tips */
+  .tips-list { display:flex; flex-direction:column; gap:8px; }
+  .tip-item {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: clamp(11px,2.2vw,13px);
+    color: var(--text-dim);
+  }
+  .tip-item:last-child { border-bottom: none; }
+  .tip-icon { font-size: 16px; flex-shrink: 0; }
+
+  .btn-start-now {
+    width: 100%;
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    color: #fff;
+    border: none;
+    border-radius: 50px;
+    padding: 14px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 4px;
+  }
+
+  /* ===== GAME SCREEN ===== */
+  #game-screen {
+    background: var(--bg);
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* HUD */
+  #hud {
+    width: 100%;
+    max-width: 900px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: clamp(6px,1.5vw,10px) clamp(10px,2.5vw,20px);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .hud-group { display:flex; align-items:center; gap:6px; }
+  .hud-label { font-size: 10px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; }
+  .hud-val { font-size: clamp(14px,3vw,18px); font-weight: 800; font-family: var(--font-mono); }
+  .lives-display { display:flex; gap:4px; }
+  .heart { font-size: clamp(16px,3.5vw,22px); transition: transform 0.3s; }
+  .heart.lost { opacity: 0.2; }
+  #mute-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 16px;
+    cursor: pointer;
+    line-height: 1;
+  }
+  .round-badge {
+    font-size: 11px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 4px 10px;
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+  }
+
+  /* Timer bar */
+  #timer-bar-wrap {
+    width: 100%;
+    max-width: 900px;
+    height: 4px;
+    background: var(--surface2);
+    flex-shrink: 0;
+  }
+  #timer-bar {
+    height: 100%;
+    background: var(--neutral);
+    transition: width 0.5s linear, background 0.5s;
+    transform-origin: left;
+  }
+
+  /* Gameplay area */
+  #game-area {
+    flex: 1;
+    width: 100%;
+    max-width: 900px;
+    display: flex;
+    gap: 0;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Droplet canvas */
+  #droplet-canvas {
+    flex: 1;
+    display: block;
+    touch-action: none;
+  }
+
+  /* pH Panel */
+  #ph-panel {
+    width: clamp(90px, 22vw, 140px);
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: clamp(8px,2vw,14px) clamp(6px,1.5vw,12px);
+    gap: clamp(8px,2vw,14px);
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .ph-panel-title { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--text-dim); }
+  #ph-meter-display {
+    font-size: clamp(28px,6vw,44px);
+    font-weight: 900;
+    font-family: var(--font-mono);
+    line-height: 1;
+    text-align: center;
+    transition: color 0.4s;
+  }
+  .ph-target-label { font-size: 10px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; }
+  #ph-target-display {
+    font-size: clamp(18px,4vw,26px);
+    font-weight: 700;
+    font-family: var(--font-mono);
+    color: var(--gold);
+    text-align: center;
+  }
+  #ph-scale-meter {
+    flex: 1;
+    width: 100%;
+    position: relative;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  #ph-scale-bar {
+    position: absolute;
+    left: 0; top: 0; width: 10px; height: 100%;
+    border-radius: 8px;
+    background: linear-gradient(to bottom,
+      #6600aa, #8800aa, #4400cc, #0066ff, #00aacc,
+      #22c55e, #88cc00, #ffcc00, #ff8800, #ff4400, #cc0000);
+  }
+  #ph-needle {
+    position: absolute;
+    left: 14px; width: calc(100% - 18px);
+    height: 2px;
+    background: white;
+    border-radius: 1px;
+    transition: top 0.3s ease;
+    box-shadow: 0 0 4px rgba(255,255,255,0.6);
+  }
+  #ph-needle::before {
+    content: '';
+    position: absolute;
+    left: -6px; top: -5px;
+    width: 0; height: 0;
+    border-top: 6px solid transparent;
+    border-bottom: 6px solid transparent;
+    border-right: 8px solid white;
+  }
+  #ph-target-needle {
+    position: absolute;
+    left: 14px; width: calc(100% - 18px);
+    height: 2px;
+    background: var(--gold);
+    border-radius: 1px;
+    transition: top 0.5s ease;
+    animation: pulse-gold 1.5s ease-in-out infinite;
+  }
+  #ph-target-needle::before {
+    content: '';
+    position: absolute;
+    left: -6px; top: -5px;
+    width: 0; height: 0;
+    border-top: 6px solid transparent;
+    border-bottom: 6px solid transparent;
+    border-right: 8px solid var(--gold);
+  }
+
+  /* Beaker */
+  #beaker-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+  }
+  #beaker-svg { width: clamp(44px,10vw,70px); }
+
+  /* Notification toast */
+  #notif-toast {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-40px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 16px;
+    font-size: clamp(11px,2vw,13px);
+    font-weight: 600;
+    color: var(--text);
+    pointer-events: none;
+    transition: transform 0.3s ease, opacity 0.3s;
+    opacity: 0;
+    z-index: 100;
+    white-space: nowrap;
+  }
+  #notif-toast.show {
+    transform: translateX(-50%) translateY(0);
+    opacity: 1;
+  }
+
+  /* Hold progress ring */
+  #hold-ring-wrap {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    z-index: 50;
+  }
+  #hold-ring-wrap.show { display:flex; }
+  #hold-svg { width: 60px; height: 60px; }
+  #hold-text { font-size: 12px; color: var(--neutral); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+
+  /* Keyboard hints */
+  #kb-hints {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    display: flex;
+    gap: 6px;
+    pointer-events: none;
+    opacity: 0.5;
+  }
+  .kb-hint {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-family: var(--font-mono);
+  }
+
+  /* ===== GAMEOVER SCREEN ===== */
+  #gameover-screen {
+    background: radial-gradient(ellipse at 50% 40%, #1a1020 0%, #0d1117 70%);
+    gap: 24px;
+    padding: 20px;
+    text-align: center;
+  }
+  .go-title { font-size: clamp(32px,8vw,56px); font-weight: 900; line-height: 1; }
+  .go-title.lose { color: var(--acid); }
+  .go-title.win { background: linear-gradient(135deg, #f0b429, #22c55e); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .go-score-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 340px;
+  }
+  .go-stat { display:flex; justify-content:space-between; align-items:center; }
+  .go-stat-label { font-size: 13px; color: var(--text-dim); }
+  .go-stat-val { font-size: 20px; font-weight: 800; font-family: var(--font-mono); }
+  .go-btns { display:flex; flex-direction:column; gap:10px; width:100%; max-width:280px; }
+  .btn-retry {
+    background: linear-gradient(135deg, var(--acid), #cc2200);
+    color: #fff;
+    border: none;
+    border-radius: 50px;
+    padding: 14px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  .btn-retry.win { background: linear-gradient(135deg, var(--neutral), #16a34a); }
+  .btn-retry:hover { transform: scale(1.04); }
+  .btn-menu {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    border-radius: 50px;
+    padding: 12px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .confetti-canvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+  }
+
+  /* ANIMATIONS */
+  @keyframes fadeInDown { from { opacity:0; transform: translateY(-20px); } to { opacity:1; transform: translateY(0); } }
+  @keyframes floatMol { 0% { transform: translateY(110vh) rotate(0deg); } 100% { transform: translateY(-110vh) rotate(360deg); } }
+  @keyframes pulse-gold { 0%,100% { box-shadow: 0 0 4px rgba(240,180,41,0.4); } 50% { box-shadow: 0 0 12px rgba(240,180,41,0.9); } }
+  @keyframes splashRed { 0% { transform: scale(1); opacity:0.8; } 100% { transform: scale(3); opacity:0; } }
+  @keyframes splashBlue { 0% { transform: scale(1); opacity:0.8; } 100% { transform: scale(3); opacity:0; } }
+  @keyframes heartbeat { 0%,100% { transform: scale(1); } 50% { transform: scale(1.3); } }
+  @keyframes shakeHUD { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-5px); } 40%,80% { transform: translateX(5px); } }
+
+  /* Media queries */
+  @media (max-width: 480px) {
+    #ph-panel { width: 80px; padding: 6px 5px; gap: 6px; }
+    .ph-panel-title { font-size: 8px; }
+    #kb-hints { display: none; }
+  }
+  @media (min-width: 900px) {
+    #game-screen { align-items: center; }
+    #hud, #timer-bar-wrap, #game-area { max-width: 900px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ========== START SCREEN ========== -->
+<div id="start-screen" class="screen active">
+  <div class="floating-molecules" id="floaters"></div>
+  <div class="lab-header">
+    <div class="lab-tag">Chemistry Lab · Educational Game</div>
+    <div class="game-title">pH Pong</div>
+    <div class="game-subtitle">Master the pH Scale</div>
+    <div class="ph-strip"></div>
+    <div class="start-btns">
+      <button class="btn-play" onclick="startGame()">▶ Play Now</button>
+      <button class="btn-how" onclick="showHow()">How to Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== HOW TO PLAY SCREEN ========== -->
+<div id="how-screen" class="screen">
+  <div class="how-inner">
+    <div class="how-header">
+      <div class="how-title">⚗ How to Play</div>
+      <button class="btn-back" onclick="showScreen('start-screen')">← Back</button>
+    </div>
+
+    <!-- Step by step -->
+    <div class="how-card">
+      <h3>Step-by-Step Guide</h3>
+      <div class="steps">
+        <div class="step"><div class="step-num">1</div><p>Look at the <strong>target pH</strong> shown on the right panel (e.g. pH 7.0).</p></div>
+        <div class="step"><div class="step-num">2</div><p>Tap <strong style="color:var(--acid)">RED acid droplets</strong> to lower the pH (make the solution more acidic).</p></div>
+        <div class="step"><div class="step-num">3</div><p>Tap <strong style="color:var(--base)">BLUE base droplets</strong> to raise the pH (make the solution more basic).</p></div>
+        <div class="step"><div class="step-num">4</div><p>Watch the <strong>pH meter</strong> and beaker color change with each tap.</p></div>
+        <div class="step"><div class="step-num">5</div><p>Reach and <strong>HOLD</strong> the target pH for 2 seconds to complete the round!</p></div>
+      </div>
+    </div>
+
+    <!-- pH Scale -->
+    <div class="how-card">
+      <h3>pH Scale Reference</h3>
+      <div class="ph-scale-visual">
+        <div class="ph-bar-wrap"></div>
+        <div class="ph-labels">
+          <span>0</span><span>2</span><span>4</span><span>6</span><span>7</span><span>8</span><span>10</span><span>12</span><span>14</span>
+        </div>
+        <div class="ph-zone-labels">
+          <span class="ph-zone" style="background:#cc000033;color:#ff6666">0–3 Strong Acid</span>
+          <span class="ph-zone" style="background:#ff880033;color:#ffaa44">4–6 Weak Acid</span>
+          <span class="ph-zone" style="background:#22c55e33;color:#22c55e">7 Neutral</span>
+          <span class="ph-zone" style="background:#0066ff33;color:#66aaff">8–10 Weak Base</span>
+          <span class="ph-zone" style="background:#8800aa33;color:#cc66ff">11–14 Strong Base</span>
+        </div>
+        <div class="ph-examples">
+          <div class="ph-ex"><div class="ph-ex-dot" style="background:#cc0000"></div><span><strong>pH 0</strong> – Battery acid</span></div>
+          <div class="ph-ex"><div class="ph-ex-dot" style="background:#ff4400"></div><span><strong>pH 2</strong> – Lemon juice</span></div>
+          <div class="ph-ex"><div class="ph-ex-dot" style="background:#22c55e"></div><span><strong>pH 7</strong> – Pure water</span></div>
+          <div class="ph-ex"><div class="ph-ex-dot" style="background:#0066ff"></div><span><strong>pH 10</strong> – Milk of magnesia</span></div>
+          <div class="ph-ex"><div class="ph-ex-dot" style="background:#6600aa"></div><span><strong>pH 14</strong> – Drain cleaner</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Keyboard Controls -->
+    <div class="how-card">
+      <h3>⌨ Keyboard Controls</h3>
+      <div class="key-grid">
+        <div class="key-row">
+          <div class="key-item"><span class="key-badge" style="color:var(--acid)">A</span><span class="key-desc">Add Acid – lowers pH (RED droplet)</span></div>
+          <div class="key-item"><span class="key-badge" style="color:var(--base)">B</span><span class="key-desc">Add Base – raises pH (BLUE droplet)</span></div>
+        </div>
+        <div class="key-row">
+          <div class="key-item"><span class="key-badge" style="color:var(--neutral)">S</span><span class="key-desc">Stabilize – hold current pH</span></div>
+          <div class="key-item"><span class="key-badge">M</span><span class="key-desc">Mute / Unmute music</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Touch Controls -->
+    <div class="how-card">
+      <h3>👆 Touch Controls</h3>
+      <div class="touch-controls">
+        <div class="touch-item">
+          <div class="touch-drop" style="background:radial-gradient(circle at 35% 35%, #ff6666, #cc0000); box-shadow: 0 0 16px var(--acid-glow)">H⁺</div>
+          <strong style="color:var(--acid)">TAP RED</strong>
+          <p>Acid droplet<br>↓ Lowers pH</p>
+        </div>
+        <div class="touch-item">
+          <div class="touch-drop" style="background:radial-gradient(circle at 35% 35%, #6699ff, #0044cc); box-shadow: 0 0 16px var(--base-glow)">OH⁻</div>
+          <strong style="color:var(--base)">TAP BLUE</strong>
+          <p>Base droplet<br>↑ Raises pH</p>
+        </div>
+        <div class="touch-item">
+          <div class="touch-drop" style="background:radial-gradient(circle at 35% 35%, #888, #444)">?</div>
+          <strong style="color:#888">AVOID GREY</strong>
+          <p>Decoy droplet<br>(later rounds)</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gameplay Screenshot Placeholder -->
+    <div class="how-card">
+      <h3>📸 Gameplay Screenshot</h3>
+      <div class="screenshot-placeholder">
+        <img src="gameplay.png" width="100%" height="100%">
+      </div>
+    </div>
+
+    <!-- Tips -->
+    <div class="how-card">
+      <h3>💡 Game Tips</h3>
+      <div class="tips-list">
+        <div class="tip-item"><span class="tip-icon">🔴</span><span><strong>Acid = RED</strong> = lowers pH (more acidic)</span></div>
+        <div class="tip-item"><span class="tip-icon">🔵</span><span><strong>Base = BLUE</strong> = raises pH (more basic)</span></div>
+        <div class="tip-item"><span class="tip-icon">⚠️</span><span>Be careful not to <strong>overshoot</strong> the target by more than 2 pH units!</span></div>
+        <div class="tip-item"><span class="tip-icon">📊</span><span>The pH scale is <strong>logarithmic</strong> – each number is 10× more acidic/basic!</span></div>
+        <div class="tip-item"><span class="tip-icon">⚡</span><span>Later rounds have <strong>faster droplets</strong> and need more precision!</span></div>
+        <div class="tip-item"><span class="tip-icon">🎯</span><span>Rounds 7–10: hold target for <strong>3 seconds</strong> – stay steady!</span></div>
+      </div>
+    </div>
+
+    <button class="btn-start-now" onclick="startGame()">▶ Start Playing!</button>
+  </div>
+</div>
+
+<!-- ========== GAME SCREEN ========== -->
+<div id="game-screen" class="screen">
+  <div id="hud">
+    <div class="hud-group">
+      <span class="hud-label">Score</span>
+      <span class="hud-val" id="score-display">0</span>
+    </div>
+    <div class="hud-group">
+      <span class="lives-display" id="lives-display">
+        <span class="heart" id="h1">❤️</span>
+        <span class="heart" id="h2">❤️</span>
+        <span class="heart" id="h3">❤️</span>
+      </span>
+    </div>
+    <div class="hud-group">
+      <span class="round-badge" id="round-badge">Round 1/10</span>
+    </div>
+    <div class="hud-group">
+      <span class="hud-label">Time</span>
+      <span class="hud-val" id="timer-display">20</span>
+    </div>
+    <button id="mute-btn" onclick="toggleMute()">🔊</button>
+  </div>
+  <div id="timer-bar-wrap"><div id="timer-bar"></div></div>
+  <div id="game-area">
+    <canvas id="droplet-canvas"></canvas>
+    <div id="ph-panel">
+      <div class="ph-panel-title">Current pH</div>
+      <div id="ph-meter-display">7.0</div>
+      <div class="ph-target-label">Target</div>
+      <div id="ph-target-display">7.0</div>
+      <div id="ph-scale-meter">
+        <div id="ph-scale-bar"></div>
+        <div id="ph-target-needle"></div>
+        <div id="ph-needle"></div>
+      </div>
+      <div id="beaker-wrap">
+        <svg id="beaker-svg" viewBox="0 0 60 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Beaker glass -->
+          <path d="M10 10 L10 65 Q10 70 15 70 L45 70 Q50 70 50 65 L50 10 Z" fill="none" stroke="#8b949e" stroke-width="2.5" stroke-linecap="round"/>
+          <!-- Liquid fill -->
+          <clipPath id="bClip"><rect x="11.5" y="11" width="37" height="57.5" rx="2"/></clipPath>
+          <rect id="beaker-liquid" x="11.5" y="30" width="37" height="38.5" fill="#22c55e" opacity="0.8" clip-path="url(#bClip)"/>
+          <!-- Graduation marks -->
+          <line x1="10" y1="25" x2="16" y2="25" stroke="#8b949e" stroke-width="1"/>
+          <line x1="10" y1="40" x2="16" y2="40" stroke="#8b949e" stroke-width="1"/>
+          <line x1="10" y1="55" x2="16" y2="55" stroke="#8b949e" stroke-width="1"/>
+          <!-- Spout -->
+          <path d="M10 15 L4 12" stroke="#8b949e" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+  <!-- Notification -->
+  <div id="notif-toast">New pH Target!</div>
+  <!-- Hold ring -->
+  <div id="hold-ring-wrap">
+    <svg id="hold-svg" viewBox="0 0 60 60">
+      <circle cx="30" cy="30" r="26" fill="none" stroke="#333" stroke-width="5"/>
+      <circle id="hold-circle" cx="30" cy="30" r="26" fill="none" stroke="var(--neutral)"
+        stroke-width="5" stroke-dasharray="163" stroke-dashoffset="163"
+        stroke-linecap="round" transform="rotate(-90 30 30)" style="transition:stroke-dashoffset 0.1s linear"/>
+    </svg>
+    <div id="hold-text">HOLD!</div>
+  </div>
+  <!-- KB hints -->
+  <div id="kb-hints">
+    <span class="kb-hint" style="color:var(--acid)">A: Acid</span>
+    <span class="kb-hint" style="color:var(--base)">B: Base</span>
+    <span class="kb-hint" style="color:var(--neutral)">S: Stabilize</span>
+    <span class="kb-hint">M: Mute</span>
+  </div>
+</div>
+
+<!-- ========== GAMEOVER SCREEN ========== -->
+<div id="gameover-screen" class="screen">
+  <canvas class="confetti-canvas" id="confetti-canvas"></canvas>
+  <div class="go-title" id="go-title">Game Over</div>
+  <div class="go-score-wrap">
+    <div class="go-stat">
+      <span class="go-stat-label">Final Score</span>
+      <span class="go-stat-val" id="go-score" style="color:var(--gold)">0</span>
+    </div>
+    <div class="go-stat">
+      <span class="go-stat-label">Rounds Completed</span>
+      <span class="go-stat-val" id="go-rounds">0 / 10</span>
+    </div>
+    <div class="go-stat">
+      <span class="go-stat-label">Best pH Accuracy</span>
+      <span class="go-stat-val" id="go-accuracy">–</span>
+    </div>
+  </div>
+  <div class="go-btns">
+    <button class="btn-retry" id="retry-btn" onclick="startGame()">↺ Play Again</button>
+    <button class="btn-menu" onclick="showScreen('start-screen')">← Main Menu</button>
+  </div>
+</div>
+
+<script>
+// ===================== AUDIO ENGINE =====================
+const AudioContext = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+let musicNodes = {};
+let musicPlaying = false;
+let muted = false;
+let musicScheduleId = null;
+
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new AudioContext();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function playTone(freq, type, duration, vol=0.4, pan=0, startDelay=0) {
+  if (muted || !audioCtx) return;
+  const t = audioCtx.currentTime + startDelay;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  const panner = audioCtx.createStereoPanner();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(vol, t + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+  panner.pan.value = pan;
+  osc.connect(gain); gain.connect(panner); panner.connect(audioCtx.destination);
+  osc.start(t); osc.stop(t + duration + 0.05);
+}
+
+function sfxAcid() {
+  ensureAudio();
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'bandpass'; filter.frequency.value = 1200; filter.Q.value = 5;
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(800, t);
+  osc.frequency.exponentialRampToValueAtTime(200, t+0.3);
+  gain.gain.setValueAtTime(0.5, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t+0.3);
+  osc.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(t); osc.stop(t+0.35);
+}
+
+function sfxBase() {
+  ensureAudio();
+  playTone(180, 'sine', 0.2, 0.4, -0.2);
+  playTone(240, 'sine', 0.3, 0.3, -0.2, 0.05);
+  playTone(320, 'sine', 0.2, 0.2, -0.2, 0.15);
+}
+
+function sfxCorrect() {
+  ensureAudio();
+  [523, 659, 784, 1047].forEach((f,i) => playTone(f, 'sine', 0.25, 0.35, 0, i*0.1));
+}
+
+function sfxWrong() {
+  ensureAudio();
+  playTone(120, 'square', 0.3, 0.3);
+  playTone(90, 'square', 0.4, 0.25, 0, 0.15);
+}
+
+function sfxLifeLost() {
+  ensureAudio();
+  [400, 320, 240, 160].forEach((f,i) => playTone(f, 'triangle', 0.3, 0.4, 0, i*0.12));
+}
+
+function sfxRoundComplete() {
+  ensureAudio();
+  [880, 1047, 1319].forEach((f,i) => playTone(f, 'sine', 0.4, 0.3, 0, i*0.08));
+}
+
+function sfxGameOver() {
+  ensureAudio();
+  [400, 320, 240, 180, 120].forEach((f,i) => playTone(f, 'triangle', 0.5, 0.35, 0, i*0.15));
+}
+
+function sfxVictory() {
+  ensureAudio();
+  [523,659,784,1047,1319,1568,2093].forEach((f,i) => {
+    playTone(f, 'sine', 0.5, 0.4, 0, i*0.1);
+    playTone(f*1.5, 'triangle', 0.3, 0.2, 0.5, i*0.1);
+  });
+}
+
+// Background music
+let bgInterval = null;
+const NOTES = {
+  C4:262, D4:294, E4:330, F4:349, G4:392, A4:440, B4:494,
+  C5:523, D5:587, E5:659, G5:784, A5:880
+};
+const melody = ['C4','E4','G4','C5','B4','G4','A4','E4','F4','A4','C5','E5','D5','B4','C5','G4'];
+let melIdx = 0;
+let bgOscs = [];
+
+function startMusic() {
+  if (muted || musicPlaying) return;
+  ensureAudio();
+  musicPlaying = true;
+  playMelodyTick();
+}
+
+function playMelodyTick() {
+  if (!musicPlaying || muted) return;
+  const note = melody[melIdx % melody.length];
+  const freq = NOTES[note];
+  const t = audioCtx.currentTime;
+  // Pad chord
+  const chord = [freq*0.5, freq, freq*1.25];
+  chord.forEach((f,i) => {
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = i===0 ? 'triangle' : 'sine';
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.06 - i*0.015, t+0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, t+0.45);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t+0.5);
+  });
+  melIdx++;
+  bgInterval = setTimeout(playMelodyTick, 300);
+}
+
+function stopMusic() {
+  musicPlaying = false;
+  clearTimeout(bgInterval);
+}
+
+function toggleMute() {
+  muted = !muted;
+  document.getElementById('mute-btn').textContent = muted ? '🔇' : '🔊';
+  if (muted) stopMusic();
+  else startMusic();
+}
+
+// ===================== GAME STATE =====================
+let state = {
+  screen: 'start',
+  round: 1,
+  score: 0,
+  lives: 3,
+  currentPH: 7.0,
+  targetPH: 7.0,
+  timer: 20,
+  timerRunning: false,
+  holdTimer: 0,
+  holdRequired: 2,
+  roundsCompleted: 0,
+  droplets: [],
+  dropletId: 0,
+  animFrame: null,
+  lastTime: 0,
+  spawnTimer: 0,
+  spawnInterval: 2.0,
+  gameOver: false,
+  won: false,
+  inTolerance: false,
+  bestAccuracy: Infinity
+};
+
+// Round config
+function getRoundConfig(r) {
+  if (r <= 2) return { phChange: 0.5, tolerance: 0.5, speed: 70, holdTime: 2, spawnInterval: 2.0, multiTarget: false, hasDecoy: false };
+  if (r <= 4) return { phChange: 0.4, tolerance: 0.4, speed: 100, holdTime: 2, spawnInterval: 1.7, multiTarget: false, hasDecoy: false };
+  if (r <= 6) return { phChange: 0.3, tolerance: 0.3, speed: 130, holdTime: 2, spawnInterval: 1.4, multiTarget: false, hasDecoy: false };
+  if (r <= 8) return { phChange: 0.2, tolerance: 0.1, speed: 160, holdTime: 3, spawnInterval: 1.2, multiTarget: false, hasDecoy: false };
+  return { phChange: 0.15, tolerance: 0.05, speed: 200, holdTime: 3, spawnInterval: 0.9, multiTarget: true, hasDecoy: true };
+}
+
+function getTargetPH(r) {
+  if (r <= 2) {
+    const options = [3,4,5,6,7,8,9,10];
+    return options[Math.floor(Math.random()*options.length)];
+  }
+  if (r <= 4) {
+    const base = [3.5,4.5,5.5,6.5,7.5,8.5,9.5];
+    return base[Math.floor(Math.random()*base.length)];
+  }
+  if (r <= 6) {
+    return Math.round((2 + Math.random()*10) * 10) / 10;
+  }
+  if (r <= 8) {
+    return Math.round((1.5 + Math.random()*11) * 10) / 10;
+  }
+  return Math.round((1 + Math.random()*12) * 100) / 100;
+}
+
+function getStartPH(r) {
+  if (r <= 2) return 4 + Math.random() * 6;
+  if (r <= 4) return 3 + Math.random() * 8;
+  return 2 + Math.random() * 10;
+}
+
+// ===================== CANVAS =====================
+let canvas, ctx;
+let canvasW, canvasH;
+
+function resizeCanvas() {
+  if (!canvas) return;
+  const area = document.getElementById('game-area');
+  const panel = document.getElementById('ph-panel');
+  canvasW = canvas.width = area.clientWidth - panel.offsetWidth;
+  canvasH = canvas.height = area.clientHeight;
+}
+
+// ===================== DROPLETS =====================
+function spawnDroplet() {
+  const cfg = getRoundConfig(state.round);
+  const isDecoy = cfg.hasDecoy && Math.random() < 0.2;
+  const isAcid = isDecoy ? false : Math.random() < 0.5;
+  const size = Math.max(24, canvasW * 0.07 + Math.random() * 8);
+  const smallDrop = Math.random() < 0.4 && state.round >= 5;
+  const actualSize = smallDrop ? size * 0.65 : size;
+  const phChange = smallDrop ? cfg.phChange * 0.5 : cfg.phChange;
+
+  state.droplets.push({
+    id: state.dropletId++,
+    x: actualSize + Math.random() * (canvasW - actualSize * 2),
+    y: -actualSize,
+    r: actualSize,
+    speed: cfg.speed + Math.random() * 40,
+    isAcid: isDecoy ? null : isAcid,
+    isDecoy,
+    phChange,
+    wobble: Math.random() * Math.PI * 2,
+    wobbleSpeed: 1 + Math.random(),
+    tapped: false,
+    splashR: 0,
+    splashAlpha: 0,
+    opacity: 1
+  });
+}
+
+function tapDropletAt(x, y) {
+  for (let i = state.droplets.length - 1; i >= 0; i--) {
+    const d = state.droplets[i];
+    if (d.tapped) continue;
+    const dx = d.x - x, dy = d.y - y;
+    if (Math.sqrt(dx*dx + dy*dy) < d.r + 8) {
+      triggerDroplet(d);
+      return;
+    }
+  }
+}
+
+function triggerDroplet(d) {
+  if (d.tapped) return;
+  d.tapped = true;
+  d.splashAlpha = 1;
+  d.splashR = d.r;
+  ensureAudio();
+  if (d.isDecoy) {
+    sfxWrong();
+    return;
+  }
+  const cfg = getRoundConfig(state.round);
+  if (d.isAcid) {
+    state.currentPH = Math.max(0, state.currentPH - d.phChange);
+    sfxAcid();
+  } else {
+    state.currentPH = Math.min(14, state.currentPH + d.phChange);
+    sfxBase();
+  }
+  state.currentPH = Math.round(state.currentPH * 100) / 100;
+
+  // Check overshoot
+  const diff = Math.abs(state.currentPH - state.targetPH);
+  if (diff > 2.5) {
+    loseLife('Overshot!');
+  }
+  updatePHDisplay();
+}
+
+function keyTapAcid() {
+  const cfg = getRoundConfig(state.round);
+  const target = state.droplets.find(d => !d.tapped && d.isAcid);
+  if (target) { triggerDroplet(target); return; }
+  state.currentPH = Math.max(0, state.currentPH - cfg.phChange);
+  state.currentPH = Math.round(state.currentPH * 100) / 100;
+  ensureAudio(); sfxAcid();
+  const diff = Math.abs(state.currentPH - state.targetPH);
+  if (diff > 2.5) loseLife('Overshot!');
+  updatePHDisplay();
+}
+
+function keyTapBase() {
+  const cfg = getRoundConfig(state.round);
+  const target = state.droplets.find(d => !d.tapped && !d.isAcid && !d.isDecoy);
+  if (target) { triggerDroplet(target); return; }
+  state.currentPH = Math.min(14, state.currentPH + cfg.phChange);
+  state.currentPH = Math.round(state.currentPH * 100) / 100;
+  ensureAudio(); sfxBase();
+  const diff = Math.abs(state.currentPH - state.targetPH);
+  if (diff > 2.5) loseLife('Overshot!');
+  updatePHDisplay();
+}
+
+// ===================== DRAWING =====================
+function phToColor(ph) {
+  const stops = [
+    [0, [180,0,0]], [2,[220,20,20]], [3,[255,50,0]], [4,[255,120,0]],
+    [5,[220,180,0]], [6,[160,210,0]], [7,[34,197,94]], [8,[0,180,160]],
+    [9,[0,120,220]], [10,[0,60,200]], [11,[60,0,180]], [12,[120,0,160]],
+    [13,[100,0,140]], [14,[70,0,120]]
+  ];
+  let lo = stops[0], hi = stops[stops.length-1];
+  for (let i = 0; i < stops.length-1; i++) {
+    if (ph >= stops[i][0] && ph <= stops[i+1][0]) { lo = stops[i]; hi = stops[i+1]; break; }
+  }
+  const t = (ph - lo[0]) / (hi[0] - lo[0] + 0.001);
+  const r = Math.round(lo[1][0] + (hi[1][0]-lo[1][0])*t);
+  const g = Math.round(lo[1][1] + (hi[1][1]-lo[1][1])*t);
+  const b = Math.round(lo[1][2] + (hi[1][2]-lo[1][2])*t);
+  return `rgb(${r},${g},${b})`;
+}
+
+function drawDroplet(d, dt) {
+  if (d.tapped && d.splashAlpha <= 0) return;
+  d.wobble += d.wobbleSpeed * dt;
+  const wx = Math.sin(d.wobble) * 2;
+
+  if (!d.tapped) {
+    // Shadow
+    ctx.beginPath();
+    ctx.ellipse(d.x + wx, d.y + d.r * 0.9, d.r * 0.7, d.r * 0.15, 0, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.fill();
+
+    // Drop body
+    const grad = ctx.createRadialGradient(d.x + wx - d.r*0.3, d.y - d.r*0.3, d.r*0.05, d.x + wx, d.y, d.r);
+    let c1, c2, glow;
+    if (d.isDecoy) {
+      c1 = '#aaaaaa'; c2 = '#444444'; glow = 'rgba(128,128,128,0.5)';
+    } else if (d.isAcid) {
+      c1 = '#ff8888'; c2 = '#cc0000'; glow = 'rgba(255,80,80,0.6)';
+    } else {
+      c1 = '#88aaff'; c2 = '#0044cc'; glow = 'rgba(80,120,255,0.6)';
+    }
+    grad.addColorStop(0, c1);
+    grad.addColorStop(1, c2);
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.arc(d.x + wx, d.y, d.r, 0, Math.PI*2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Shine
+    ctx.beginPath();
+    ctx.ellipse(d.x + wx - d.r*0.3, d.y - d.r*0.3, d.r*0.25, d.r*0.15, -0.4, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fill();
+
+    // Label
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.font = `bold ${Math.max(9, d.r * 0.45)}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const label = d.isDecoy ? '?' : (d.isAcid ? 'H⁺' : 'OH⁻');
+    ctx.fillText(label, d.x + wx, d.y);
+  } else {
+    // Splash
+    d.splashR += d.r * 4 * dt;
+    d.splashAlpha -= 2.5 * dt;
+    if (d.splashAlpha < 0) d.splashAlpha = 0;
+    const sc = d.isAcid ? 'rgba(255,80,80,' : (d.isDecoy ? 'rgba(128,128,128,' : 'rgba(80,120,255,');
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.splashR, 0, Math.PI*2);
+    ctx.strokeStyle = sc + d.splashAlpha + ')';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+}
+
+function draw(ts) {
+  if (!state.timerRunning) return;
+  state.animFrame = requestAnimationFrame(draw);
+  const dt = Math.min((ts - state.lastTime) / 1000, 0.05);
+  state.lastTime = ts;
+
+  ctx.clearRect(0, 0, canvasW, canvasH);
+
+  // Background grid
+  ctx.fillStyle = '#0d1117';
+  ctx.fillRect(0, 0, canvasW, canvasH);
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < canvasW; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,canvasH); ctx.stroke();
+  }
+  for (let y = 0; y < canvasH; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvasW,y); ctx.stroke();
+  }
+
+  // Spawn
+  state.spawnTimer += dt;
+  const cfg = getRoundConfig(state.round);
+  if (state.spawnTimer >= state.spawnInterval) {
+    state.spawnTimer = 0;
+    spawnDroplet();
+    if (Math.random() < 0.4) spawnDroplet();
+  }
+
+  // Move & draw droplets
+  state.droplets = state.droplets.filter(d => {
+    if (!d.tapped) {
+      d.y += d.speed * dt;
+      if (d.y - d.r > canvasH) return false;
+    } else if (d.splashAlpha <= 0) return false;
+    drawDroplet(d, dt);
+    return true;
+  });
+
+  // Timer
+  state.timer -= dt;
+  const timerDisplay = Math.max(0, Math.ceil(state.timer));
+  document.getElementById('timer-display').textContent = timerDisplay;
+  const pct = Math.max(0, state.timer / 20 * 100);
+  const tb = document.getElementById('timer-bar');
+  tb.style.width = pct + '%';
+  if (state.timer <= 5) tb.style.background = '#ef4444';
+  else if (state.timer <= 10) tb.style.background = '#f0b429';
+  else tb.style.background = 'var(--neutral)';
+
+  if (state.timer <= 0) {
+    roundFailed();
+    return;
+  }
+
+  // Hold check
+  const diff = Math.abs(state.currentPH - state.targetPH);
+  const tol = cfg.tolerance;
+  if (diff <= tol) {
+    if (!state.inTolerance) { state.inTolerance = true; state.holdTimer = 0; }
+    state.holdTimer += dt;
+    showHoldRing(state.holdTimer / cfg.holdTime);
+    if (state.holdTimer >= cfg.holdTime) {
+      roundComplete();
+      return;
+    }
+  } else {
+    state.inTolerance = false;
+    state.holdTimer = 0;
+    hideHoldRing();
+  }
+}
+
+// ===================== HOLD RING =====================
+function showHoldRing(pct) {
+  const wrap = document.getElementById('hold-ring-wrap');
+  wrap.classList.add('show');
+  const circ = document.getElementById('hold-circle');
+  const len = 163;
+  circ.style.strokeDashoffset = len - len * Math.min(pct, 1);
+}
+function hideHoldRing() {
+  document.getElementById('hold-ring-wrap').classList.remove('show');
+}
+
+// ===================== PH DISPLAY =====================
+function updatePHDisplay() {
+  const ph = state.currentPH;
+  const col = phToColor(ph);
+  document.getElementById('ph-meter-display').textContent = ph.toFixed(2);
+  document.getElementById('ph-meter-display').style.color = col;
+
+  // Needle position (0=top pH14, 100%=bottom pH0)
+  const pct = (14 - ph) / 14 * 100;
+  document.getElementById('ph-needle').style.top = pct + '%';
+
+  // Beaker liquid
+  const liquid = document.getElementById('beaker-liquid');
+  liquid.setAttribute('fill', col);
+
+  // Beaker fill level based on pH (cosmetic)
+  const yPos = 30 + (ph / 14) * 20;
+  liquid.setAttribute('y', yPos);
+  liquid.setAttribute('height', 68.5 - yPos);
+}
+
+function updateTargetDisplay() {
+  const ph = state.targetPH;
+  document.getElementById('ph-target-display').textContent = ph.toFixed(2);
+  const pct = (14 - ph) / 14 * 100;
+  document.getElementById('ph-target-needle').style.top = pct + '%';
+}
+
+// ===================== ROUND MANAGEMENT =====================
+function startRound(r) {
+  const cfg = getRoundConfig(r);
+  state.round = r;
+  state.targetPH = getTargetPH(r);
+  state.currentPH = getStartPH(r);
+  state.timer = 20;
+  state.holdTimer = 0;
+  state.inTolerance = false;
+  state.droplets = [];
+  state.spawnTimer = 1.0;
+  state.spawnInterval = cfg.spawnInterval;
+  state.timerRunning = true;
+  state.lastTime = performance.now();
+
+  document.getElementById('round-badge').textContent = `Round ${r}/10`;
+  updatePHDisplay();
+  updateTargetDisplay();
+  hideHoldRing();
+
+  if (state.animFrame) cancelAnimationFrame(state.animFrame);
+  state.animFrame = requestAnimationFrame(draw);
+}
+
+function showNotif(msg, color='var(--text)') {
+  const el = document.getElementById('notif-toast');
+  el.textContent = msg;
+  el.style.color = color;
+  el.style.borderColor = color;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+function roundComplete() {
+  state.timerRunning = false;
+  cancelAnimationFrame(state.animFrame);
+  hideHoldRing();
+  const roundScore = Math.round(100 + state.timer * 5);
+  state.score += roundScore;
+  state.roundsCompleted++;
+  document.getElementById('score-display').textContent = state.score;
+  const acc = Math.abs(state.currentPH - state.targetPH);
+  if (acc < state.bestAccuracy) state.bestAccuracy = acc;
+  sfxRoundComplete();
+  showNotif(`+${roundScore} pts! Round ${state.round} done ✓`, 'var(--neutral)');
+
+  if (state.round >= 10) {
+    setTimeout(() => endGame(true), 1200);
+  } else {
+    setTimeout(() => {
+      showNotif('New pH Target!', 'var(--gold)');
+      setTimeout(() => startRound(state.round + 1), 600);
+    }, 1000);
+  }
+}
+
+function roundFailed() {
+  state.timerRunning = false;
+  cancelAnimationFrame(state.animFrame);
+  hideHoldRing();
+  sfxWrong();
+  showNotif('Time up!', 'var(--acid)');
+  // No life lost for timeout, just move on
+  if (state.round >= 10) {
+    setTimeout(() => endGame(state.lives > 0 && state.roundsCompleted >= 5), 1200);
+  } else {
+    setTimeout(() => {
+      showNotif('New pH Target!', 'var(--gold)');
+      setTimeout(() => startRound(state.round + 1), 600);
+    }, 1200);
+  }
+}
+
+function loseLife(reason) {
+  state.lives--;
+  sfxLifeLost();
+  showNotif(`${reason} -1 Life! ❤️`, 'var(--acid)');
+  // Animate lost heart
+  const hearts = ['h1','h2','h3'];
+  const h = document.getElementById(hearts[state.lives]);
+  if (h) h.classList.add('lost');
+  // HUD shake
+  document.getElementById('hud').style.animation = 'shakeHUD 0.4s';
+  setTimeout(() => { document.getElementById('hud').style.animation = ''; }, 400);
+
+  if (state.lives <= 0) {
+    setTimeout(() => endGame(false), 800);
+  }
+}
+
+function endGame(won) {
+  state.timerRunning = false;
+  if (state.animFrame) cancelAnimationFrame(state.animFrame);
+  stopMusic();
+  if (won) { sfxVictory(); } else { sfxGameOver(); }
+
+  document.getElementById('go-score').textContent = state.score;
+  document.getElementById('go-rounds').textContent = state.roundsCompleted + ' / 10';
+  document.getElementById('go-accuracy').textContent = state.bestAccuracy === Infinity ? '–' : '±' + state.bestAccuracy.toFixed(2);
+
+  const title = document.getElementById('go-title');
+  const retryBtn = document.getElementById('retry-btn');
+  if (won) {
+    title.textContent = '🏆 Victory!';
+    title.className = 'go-title win';
+    retryBtn.textContent = '↺ Play Again';
+    retryBtn.className = 'btn-retry win';
+    launchConfetti();
+  } else {
+    title.textContent = '💀 Game Over';
+    title.className = 'go-title lose';
+    retryBtn.textContent = '↺ Try Again';
+    retryBtn.className = 'btn-retry';
+  }
+  showScreen('gameover-screen');
+}
+
+// ===================== CONFETTI =====================
+function launchConfetti() {
+  const cc = document.getElementById('confetti-canvas');
+  cc.width = cc.offsetWidth;
+  cc.height = cc.offsetHeight;
+  const cx = cc.getContext('2d');
+  const particles = Array.from({length:120}, () => ({
+    x: Math.random() * cc.width,
+    y: -10,
+    vx: (Math.random()-0.5)*4,
+    vy: 2 + Math.random()*4,
+    col: `hsl(${Math.random()*360},90%,60%)`,
+    size: 5+Math.random()*8,
+    rot: Math.random()*360,
+    rv: (Math.random()-0.5)*5
+  }));
+  let af;
+  function tick() {
+    cx.clearRect(0,0,cc.width,cc.height);
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.1; p.rot += p.rv;
+      cx.save();
+      cx.translate(p.x, p.y);
+      cx.rotate(p.rot * Math.PI/180);
+      cx.fillStyle = p.col;
+      cx.fillRect(-p.size/2, -p.size/2, p.size, p.size);
+      cx.restore();
+    });
+    if (particles.some(p => p.y < cc.height + 20)) af = requestAnimationFrame(tick);
+  }
+  af = requestAnimationFrame(tick);
+}
+
+// ===================== SCREENS =====================
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  state.screen = id;
+}
+
+function showHow() { showScreen('how-screen'); }
+
+function startGame() {
+  ensureAudio();
+  // Reset state
+  state.round = 1;
+  state.score = 0;
+  state.lives = 3;
+  state.roundsCompleted = 0;
+  state.gameOver = false;
+  state.won = false;
+  state.bestAccuracy = Infinity;
+  // Reset hearts
+  ['h1','h2','h3'].forEach(id => document.getElementById(id).classList.remove('lost'));
+  document.getElementById('score-display').textContent = '0';
+
+  showScreen('game-screen');
+
+  canvas = document.getElementById('droplet-canvas');
+  ctx = canvas.getContext('2d');
+  resizeCanvas();
+  startMusic();
+  setTimeout(() => startRound(1), 300);
+}
+
+// ===================== INPUT =====================
+document.getElementById('droplet-canvas')?.addEventListener('click', e => {
+  const rect = canvas.getBoundingClientRect();
+  tapDropletAt(e.clientX - rect.left, e.clientY - rect.top);
+});
+
+document.getElementById('droplet-canvas')?.addEventListener('touchstart', e => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  Array.from(e.changedTouches).forEach(t => {
+    tapDropletAt(t.clientX - rect.left, t.clientY - rect.top);
+  });
+}, { passive: false });
+
+document.addEventListener('keydown', e => {
+  if (state.screen !== 'game-screen') return;
+  const key = e.key.toLowerCase();
+  if (key === 'a') keyTapAcid();
+  if (key === 'b') keyTapBase();
+  if (key === 's') { /* stabilize - just sfx */ ensureAudio(); playTone(440,'sine',0.2,0.2); }
+  if (key === 'm') toggleMute();
+});
+
+window.addEventListener('resize', () => {
+  resizeCanvas();
+  if (state.screen === 'game-screen') updatePHDisplay();
+});
+
+// ===================== FLOATING MOLECULES (START SCREEN) =====================
+(function() {
+  const wrap = document.getElementById('floaters');
+  const cols = ['#ff4444','#4488ff','#22c55e','#f0b429','#aa44ff'];
+  for (let i = 0; i < 12; i++) {
+    const m = document.createElement('div');
+    m.className = 'molecule';
+    m.style.left = Math.random()*90 + 'vw';
+    m.style.background = cols[i%cols.length];
+    m.style.animationDuration = (8+Math.random()*12) + 's';
+    m.style.animationDelay = (-Math.random()*15) + 's';
+    wrap.appendChild(m);
+  }
+})();
+</script>
+</body>
+</html>
